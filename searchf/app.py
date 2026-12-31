@@ -228,6 +228,25 @@ class App:
     def _get_keyword(self) -> str:
         return self.prompt('Keyword: ', '')
 
+    def _save_filtered(self) -> types.Status:
+        if self._current == self._help_view_index:
+            return 'Close help before saving'
+        filename = self.prompt('Save as: ', '')
+        if not filename:
+            return 'Save cancelled'
+        count = 0
+        try:
+            path = os.path.expanduser(filename)
+            with open(path, 'x', encoding='utf-8') as output:
+                for line in self._views[self._current].selected_lines():
+                    output.write(line + '\n')
+                    count += 1
+        except FileExistsError:
+            return 'File already exists'
+        except OSError:
+            return 'Could not save file'
+        return 'Saved 1 line' if count == 1 else f'Saved {count} lines'
+
     def try_start_search_or_vscroll_to_next_match(self) -> types.Status:
         '''Tries to initiate a less like search.'''
         v = self._views[self._current]
@@ -331,6 +350,8 @@ class App:
                 lambda: new_keyword(False),
             enums.Command.PUSH_FILTER_AND_KEYWORD:
                 lambda: new_keyword(True),
+            enums.Command.SAVE_FILTERED:
+                self._save_filtered,
             enums.Command.RELOAD_HEAD:
                 lambda: self._reload(0),
             enums.Command.RELOAD_HEAD_AUTO:

@@ -11,6 +11,7 @@ classes are:
 import math
 
 from typing import Dict
+from typing import Iterator
 from typing import List
 from typing import NamedTuple
 from typing import Optional
@@ -388,6 +389,12 @@ class RawContent:
     def set_lines(self, lines: List[str]) -> None:
         '''Sets and stores the file content lines.'''
         self._lines = lines
+
+    def selected_lines(self, selection: SelectedContent) -> Iterator[str]:
+        '''Yield original lines in the selection, skipping display rulers.'''
+        for line in selection.lines:
+            if line.line_index != RULER_INDEX:
+                yield self._lines[line.line_index]
 
     def filter(self,
                filters: List[Filter],

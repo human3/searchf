@@ -102,6 +102,7 @@ class Command(Enum):
     ROTATE_KEYWORDS_LEFT = auto()
     ROTATE_KEYWORDS_RIGHT = auto()
     SLOT_SAVE = auto()
+    SAVE_FILTERED = auto()
     SLOT_DELETE = auto()
     SLOT_LOAD_NEXT = auto()
     SLOT_LOAD_PREV = auto()

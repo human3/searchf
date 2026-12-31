@@ -84,6 +84,7 @@ KEYS_TO_COMMAND = {
     ord('='):              enums.Command.PUSH_KEYWORD,
     ord('f'):              enums.Command.PUSH_FILTER_AND_KEYWORD,
     ord('\n'):             enums.Command.PUSH_FILTER_AND_KEYWORD,
+    ord('o'):              enums.Command.SAVE_FILTERED,
     ord('r'):              enums.Command.RELOAD_HEAD,
     ord('R'):              enums.Command.RELOAD_HEAD_AUTO,
     ord('t'):              enums.Command.RELOAD_TAIL,

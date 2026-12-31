@@ -7,7 +7,6 @@ from typing import Optional
 import datetime
 import curses
 import curses.ascii
-import sys
 
 from . import enums
 
@@ -109,21 +108,25 @@ KEYS_TO_COMMAND = {
     curses.ascii.NAK:      enums.Command.LINE_MIN_SET,
 }
 
-MOUSE_STATE_TO_CMD = {}
 
-MOUSE_STATE_TO_CMD[curses.BUTTON4_PRESSED] = enums.Command.GO_UP
-if getattr(curses, 'BUTTON5_PRESSED', None):
-    MOUSE_STATE_TO_CMD[curses.BUTTON5_PRESSED] = enums.Command.GO_DOWN
-    # If BUTTON5_PRESSED is not defined, we need to workaround it see:
-    # https://github.com/peterbrittain/asciimatics/issues/345
-    # https://github.com/python/cpython/issues/91132
-elif sys.platform == 'darwin':
-    # mac use old curses (see https://github.com/python/cpython/issues/91132)
-    MOUSE_STATE_TO_CMD[0x8000000] = enums.Command.GO_DOWN
-else:
-    # we assume PDCurses
-    # https://github.com/mattn/pdcurses/blob/master/curses.h#L194
-    MOUSE_STATE_TO_CMD[0x200000] = enums.Command.GO_DOWN
+def _mouse_command(state: int) -> Optional[enums.Command]:
+    '''Decode wheel events using the mouse ABI of the linked curses library.'''
+    state &= ~(curses.BUTTON_SHIFT | curses.BUTTON_CTRL | curses.BUTTON_ALT)
+    if state == curses.BUTTON4_PRESSED:
+        return enums.Command.GO_UP
+
+    down = getattr(curses, 'BUTTON5_PRESSED', None)
+    if down is None and curses.BUTTON4_PRESSED == 0x80000:
+        # ncurses mouse ABI 1 uses six bits per button and has no button 5.
+        # Its xterm decoder reports wheel down as a middle-button press,
+        # then as movement on repeat. Older macOS Python builds use this ABI.
+        # https://github.com/python/cpython/issues/91132
+        if state in (curses.BUTTON2_PRESSED, curses.REPORT_MOUSE_POSITION):
+            return enums.Command.GO_DOWN
+    elif state == (down or 0x200000):
+        # Some bindings omit the button 5 constant but report its mask.
+        return enums.Command.GO_DOWN
+    return None
 
 
 KEYS_TO_TEXT = {
@@ -271,8 +274,9 @@ class Processor:
         if not self._escaping:
             if key == curses.KEY_MOUSE:
                 state = self._getmouse_provider.getmouse()[4]
-                if state in MOUSE_STATE_TO_CMD:
-                    return KeyEvent(key, '', MOUSE_STATE_TO_CMD[state])
+                cmd = _mouse_command(state)
+                if cmd:
+                    return KeyEvent(key, '', cmd)
                 key = POLL
             elif key == curses.ascii.ESC:
                 self._start_esc()

@@ -126,3 +126,6 @@ class Command(Enum):
     LINE_MIN_SET = auto()
     LINE_MIN_SET_BOTTOM = auto()
     LINE_MIN_SET_TOP = auto()
+    TOGGLE_BOOKMARK = auto()
+    NEXT_BOOKMARK = auto()
+    PREV_BOOKMARK = auto()

@@ -66,6 +66,7 @@ class TextView:
         self._display: models.DisplayContent = \
             models.DisplayContent()
         self._offsets: models.Offsets = models.Offsets()
+        self._bookmarks: set[models.RIndex] = set()
         self._config: models.ViewConfig = models.ViewConfig()
         self._store = store
         self._scr = scr
@@ -204,6 +205,8 @@ class TextView:
         _, w_index, sep = prefix_info
         if is_first_line and w_index > 0:
             assert line_idx >= 0
+            if line_idx in self._bookmarks:
+                sep = ' * '
             self._win.addstr(y, 0, f'{line_idx:>{w_index}}', color | USE_BOLD)
         else:
             fill = ' '
@@ -341,6 +344,7 @@ class TextView:
         does not trigger a redraw.
         '''
         self._raw.set_lines(lines)
+        self._bookmarks = {i for i in self._bookmarks if i < len(lines)}
         self._sync(False)
 
     def _pop_filter(self) -> types.Status:
@@ -483,6 +487,45 @@ class TextView:
     def _vscroll(self, delta: int) -> types.Status:
         self.set_v_offset(self._offsets.voffset + delta, True)
         return STATUS_EMPTY
+
+    def _toggle_bookmark(self) -> types.Status:
+        if not self._display.dlines:
+            return 'No line to bookmark'
+        si = self._display.dlines[self._offsets.voffset].line_index
+        ri = self._selected.lines[si].line_index
+        if ri == models.RULER_INDEX:
+            return 'No line to bookmark'
+        if ri in self._bookmarks:
+            self._bookmarks.remove(ri)
+            status = f'Removed bookmark at line {ri}'
+        else:
+            self._bookmarks.add(ri)
+            status = f'Bookmarked line {ri}'
+        self.draw()
+        return status
+
+    def _jump_bookmark(self, direction: int) -> types.Status:
+        if not self._bookmarks:
+            return 'No bookmarks'
+        # Resolve source lines against the current filters and wrapping.
+        marks = [(di, line.line_index) for di, line in
+                 zip(self._display.firstdlines, self._selected.lines)
+                 if line.line_index in self._bookmarks]
+        if not marks:
+            return 'No visible bookmarks'
+        if direction < 0:
+            marks.reverse()
+        start = self._offsets.voffset
+        for di, ri in marks:
+            if (di - start) * direction > 0:
+                self.set_v_offset(di, True)
+                if self._offsets.voffset != start:
+                    break
+        else:
+            # Wrap at the ends, including when the last page is clamped.
+            di, ri = marks[0]
+            self.set_v_offset(di, True)
+        return f'Bookmark at line {ri}'
 
     def _line_min(self, ri: models.RIndex) -> types.Status:
         self._config.line_min = ri
@@ -636,6 +679,12 @@ class TextView:
                 lambda: self.set_v_offset(0, True),
             enums.Command.GO_END:
                 lambda: self.set_v_offset(sys.maxsize, True),
+            enums.Command.TOGGLE_BOOKMARK:
+                self._toggle_bookmark,
+            enums.Command.NEXT_BOOKMARK:
+                lambda: self._jump_bookmark(1),
+            enums.Command.PREV_BOOKMARK:
+                lambda: self._jump_bookmark(-1),
             enums.Command.GO_NPAGE:
                 lambda: self._vpagescroll(1),
             enums.Command.GO_PPAGE:

@@ -34,6 +34,13 @@
   ?                   Scroll to previous matching line.
 
 
+      [30;1mBOOKMARKS[0m
+
+  B                   Toggle a bookmark on the top line (* by its number).
+  j  J                Jump to the next or previous visible bookmark.
+                      Bookmarks belong to this view for this session.
+
+
       [30;1mFILTERS[0m
 
   Enter  f            Push a new filter by prompting for its first keyword.

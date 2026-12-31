@@ -7,6 +7,7 @@ import re
 import sys
 
 from typing import Any
+from typing import Iterator
 from typing import List
 from typing import NamedTuple
 from typing import Optional
@@ -80,6 +81,10 @@ class TextView:
     def get_config(self) -> models.ViewConfig:
         '''Gets the config.'''
         return self._config
+
+    def selected_lines(self) -> Iterator[str]:
+        '''Yield the selected lines independently of wrapping and scrolling.'''
+        return self._raw.selected_lines(self._selected)
 
     def _slot_save(self) -> types.Status:
         '''Save the config.'''

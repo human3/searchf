@@ -5,6 +5,7 @@ import argparse
 import curses
 import os
 import pathlib
+import tempfile
 import time
 
 from typing import List
@@ -234,6 +235,22 @@ def _test_main_debug_view(stdscr):
     app.USE_DEBUG = False
 
 
+def _test_save_filtered(stdscr):
+    with tempfile.TemporaryDirectory() as directory:
+        source = pathlib.Path(directory, 'input.txt')
+        output = pathlib.Path(directory, 'filtered.txt')
+        long_line = 'keep\t' + 'a' * 200
+        expected = long_line + '\nkeep café\n'
+        original = 'skip\n' + expected
+        source.write_text(original, encoding='utf-8')
+        _run(stdscr, AppTest('Test saving filtered lines',
+                             ['f', 'o', 'o', 'o', 'o'],
+                             ['keep', '', str(source),
+                              str(output / 'missing'), str(output)]), source)
+        assert source.read_text(encoding='utf-8') == original
+        assert output.read_text(encoding='utf-8') == expected
+
+
 # This is poor man's testing, as we don't validate much other than
 # just making sure things don't blow up when executing common commands
 # (cf all assert in code). By maintaining code coverage above 95%,
@@ -325,6 +342,7 @@ def _run_app_tests(stdscr):
     for test in app_tests:
         _run(stdscr, test, TEST_FILE_C)
 
+    _test_save_filtered(stdscr)
     _test_main_init_env()
     _test_main_get_text(stdscr)
     _test_app_validate()
@@ -359,6 +377,8 @@ def _run_unit_tests():
     test_models.test_raw_content()
     print('Test models.test_raw_content_hiding()')
     test_models.test_raw_content_hiding()
+    print('Test models.test_selected_lines()')
+    test_models.test_selected_lines()
     print('Test models.test_display_content()')
     test_models.test_display_content()
     print('Test models.test_selected_content()')

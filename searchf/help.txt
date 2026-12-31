@@ -76,6 +76,7 @@
 
       [30;1mFILE SYSTEM[0m
 
+  o                   Save filtered lines and context to a new file.
   r                   Reload file.
   R                   Toggle auto reload file.
   t                   Reload file and scroll to end (tail).

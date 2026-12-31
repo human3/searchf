@@ -139,6 +139,22 @@ def test_raw_content_hiding():
     f.hiding = False
 
 
+def test_selected_lines():
+    '''Export original lines with context, skipping hidden lines and rulers.'''
+    rc = models.RawContent()
+    rc.set_lines(['old match', 'before', 'match\tα', 'hidden', '',
+                  'gap', 'before', 'match β', 'after'])
+    keep = models.Filter()
+    keep.add('match')
+    hide = models.Filter()
+    hide.add('hidden')
+    hide.hiding = True
+    sc = rc.filter([keep, hide], 1, enums.LineVisibility.CONTEXT_1, SGR_MODE)
+    assert any(line.line_index == models.RULER_INDEX for line in sc.lines)
+    assert list(rc.selected_lines(sc)) == [
+        'before', 'match\tα', '', 'before', 'match β', 'after']
+
+
 def test_display_content():
     '''Test models.DisplayContent'''
     dc = models.DisplayContent()

@@ -2,6 +2,8 @@
 
 import time
 import curses
+from types import SimpleNamespace
+from unittest.mock import Mock, patch
 
 from .. import keys
 from .. import enums
@@ -19,6 +21,42 @@ def test_processor():
     proc = keys.Processor(keys.Provider([ord('a')]), MouseProvider())
     assert proc
     assert ord('a') == proc.get().key
+
+
+def _mouse_event(state):
+    mouse = Mock()
+    mouse.getmouse.return_value = (0, 0, 0, 0, state)
+    return keys.Processor(keys.Provider([curses.KEY_MOUSE]), mouse).get()
+
+
+def test_legacy_mouse_wheel():
+    '''ncurses mouse ABI 1 as used by older macOS Python installers.'''
+    legacy = SimpleNamespace(
+        KEY_MOUSE=curses.KEY_MOUSE, BUTTON4_PRESSED=0x80000,
+        BUTTON2_PRESSED=0x80, REPORT_MOUSE_POSITION=0x8000000,
+        BUTTON_CTRL=0x1000000, BUTTON_SHIFT=0x2000000, BUTTON_ALT=0x4000000)
+    with patch.object(keys, 'curses', legacy):
+        assert _mouse_event(0x80000).cmd == enums.Command.GO_UP
+        assert _mouse_event(0x80).cmd == enums.Command.GO_DOWN
+        assert _mouse_event(0x8000000).cmd == enums.Command.GO_DOWN
+        assert _mouse_event(0x100).is_poll()  # BUTTON2_CLICKED
+
+
+def test_mouse_wheel():
+    '''Prefer the native button 5 mask, including with modifier keys.'''
+    modern = SimpleNamespace(
+        KEY_MOUSE=curses.KEY_MOUSE, BUTTON4_PRESSED=0x10000,
+        BUTTON5_PRESSED=0x200000, BUTTON_CTRL=0x2000000,
+        BUTTON_SHIFT=0x4000000, BUTTON_ALT=0x8000000)
+    with patch.object(keys, 'curses', modern):
+        assert _mouse_event(0x10000).cmd == enums.Command.GO_UP
+        assert _mouse_event(0x200000).cmd == enums.Command.GO_DOWN
+        assert _mouse_event(0x200000 | modern.BUTTON_CTRL).cmd == \
+            enums.Command.GO_DOWN
+        assert _mouse_event(0x10000000).is_poll()  # Mouse motion
+        assert _mouse_event(0x40).is_poll()  # BUTTON2_PRESSED
+        del modern.BUTTON5_PRESSED
+        assert _mouse_event(0x200000).cmd == enums.Command.GO_DOWN
 
 
 def test_process():
